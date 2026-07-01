@@ -1,0 +1,17 @@
+{
+  "name": "clinepass-toolkit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dùng ClinePass (Cline) ngoài Cline: adapter OpenAI-compatible + plugin opencode + config Codex CLI",
+  "workspaces": [
+    "clinepass-adapter",
+    "opencode-clinepass"
+  ],
+  "scripts": {
+    "setup": "bash setup.sh",
+    "dev": "npm run dev --workspace=clinepass-adapter",
+    "start": "npm run start --workspace=clinepass-adapter",
+    "test": "npm run test --workspace=clinepass-adapter",
+    "typecheck": "npm run typecheck --workspace=clinepass-adapter"
+  }
+}
