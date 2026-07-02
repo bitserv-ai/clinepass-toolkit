@@ -1,18 +1,18 @@
-// ClinePass không expose GET /v1/models (trả 404), nên adapter tự khai báo
-// danh sách model để phục vụ /v1/models cho các client cần discovery
-// (opencode, 9router, hoặc bất kỳ client OpenAI-compatible nào).
+// ClinePass does not expose GET /v1/models (returns 404), so the adapter declares
+// the model list locally to serve /v1/models for clients that need discovery
+// (opencode, 9router, or any OpenAI-compatible client).
 //
-// Nguồn: docs.cline.bot/getting-started/clinepass (bảng "Models"), lấy ngày
-// viết adapter này. Đây là danh sách CHÍNH THỨC từ Cline, không phải suy
-// đoán. Nếu ClinePass thêm/bớt model sau này, cập nhật lại bảng ở link trên
-// rồi sửa file này.
+// Source: docs.cline.bot/getting-started/clinepass ("Models" table), as of when
+// this adapter was written. This is the OFFICIAL list from Cline, not guessed.
+// If ClinePass adds/removes models later, update the table at the link above
+// and then update this file.
 //
-// Format nội bộ: `id` là cái client (opencode/9router) sẽ thấy và gửi lên.
-// `upstreamId` là ID thật cần gửi cho ClinePass (có prefix cline-pass/).
+// Internal format: `id` is what clients (opencode/9router) see and send.
+// `upstreamId` is the real ID sent to ClinePass (with cline-pass/ prefix).
 
 export interface ClinePassModel {
-  id: string; // ID public, client dùng cái này
-  upstreamId: string; // ID thật cần gửi lên api.cline.bot
+  id: string; // public ID clients use
+  upstreamId: string; // real ID sent to api.cline.bot
   ownedBy: string;
   reasoning?: boolean;
 }
@@ -34,9 +34,9 @@ export function findModelByPublicId(id: string): ClinePassModel | undefined {
   return CLINEPASS_MODELS.find((m) => m.id === id);
 }
 
-// Cho phép client gửi thẳng ID upstream đầy đủ (vd "cline-pass/glm-5.2")
-// hoặc đã có prefix "cline-pass/xxx" mà không khai báo trong catalog ở trên —
-// vẫn forward được, chỉ là sẽ không có metadata phong phú.
+// Allow clients to send the full upstream ID (e.g. "cline-pass/glm-5.2")
+// or an ID with the "cline-pass/xxx" prefix even if not listed above —
+// still forwarded, just without rich metadata.
 export function resolveUpstreamModelId(clientModelId: string): string {
   const known = findModelByPublicId(clientModelId);
   if (known) return known.upstreamId;

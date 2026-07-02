@@ -1,5 +1,5 @@
-// Đọc toàn bộ config từ env ở một chỗ, fail sớm và rõ ràng nếu thiếu thứ
-// bắt buộc, thay vì để lỗi mơ hồ xuất hiện giữa chừng lúc request.
+// Read all config from env in one place; fail early and clearly when required
+// values are missing, instead of vague errors mid-request.
 
 export interface Config {
   port: number;
@@ -19,7 +19,7 @@ function parseIntEnv(name: string, fallback: number, min = 1): number {
   if (!raw) return fallback;
   const n = Number(raw);
   if (!Number.isFinite(n) || n < min) {
-    throw new Error(`Env ${name} phải là số >= ${min}, nhận được: "${raw}"`);
+    throw new Error(`Env ${name} must be a number >= ${min}, got: "${raw}"`);
   }
   return n;
 }
@@ -30,13 +30,13 @@ function parseBooleanEnv(name: string, fallback: boolean): boolean {
   const normalized = raw.trim().toLowerCase();
   if (["1", "true", "yes", "on"].includes(normalized)) return true;
   if (["0", "false", "no", "off"].includes(normalized)) return false;
-  throw new Error(`Env ${name} phải là boolean (true/false), nhận được: "${raw}"`);
+  throw new Error(`Env ${name} must be a boolean (true/false), got: "${raw}"`);
 }
 
 function parseCorsAllowedOriginsEnv(): string[] {
   const raw = process.env.CORS_ALLOWED_ORIGINS;
   if (!raw || raw.trim() === "") {
-    // Mặc định chỉ cho phép web-origin local. CLI request không có Origin vẫn hoạt động.
+    // Default: only local web origins. CLI requests without Origin still work.
     return ["http://localhost", "http://127.0.0.1"];
   }
   return raw
@@ -48,7 +48,7 @@ function parseCorsAllowedOriginsEnv(): string[] {
 export function loadConfig(): Config {
   const logLevel = (process.env.LOG_LEVEL ?? "info") as Config["logLevel"];
   if (!["debug", "info", "warn", "error"].includes(logLevel)) {
-    throw new Error(`LOG_LEVEL không hợp lệ: "${logLevel}" (debug|info|warn|error)`);
+    throw new Error(`Invalid LOG_LEVEL: "${logLevel}" (debug|info|warn|error)`);
   }
 
   return {

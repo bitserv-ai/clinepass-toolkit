@@ -6,7 +6,7 @@ process.env.LOG_LEVEL = "error";
 
 const { app } = await import("../src/app.js");
 
-test("POST /v1/chat/completions: không có key nào cả -> 401", async () => {
+test("POST /v1/chat/completions: no API key at all -> 401", async () => {
   const res = await app.request("/v1/chat/completions", {
     method: "POST",
     headers: { "content-type": "application/json" },

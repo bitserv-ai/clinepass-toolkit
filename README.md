@@ -1,92 +1,92 @@
 # clinepass-toolkit
 
-Dùng model của **ClinePass** (subscription của Cline: GLM, Kimi, DeepSeek,
-MiMo, MiniMax, Qwen...) trong các coding agent khác ngoài Cline — opencode,
-Codex CLI, 9Router — thông qua một adapter OpenAI-compatible tự viết.
+Use **ClinePass** models (Cline subscription: GLM, Kimi, DeepSeek, MiMo, MiniMax,
+Qwen, etc.) in coding agents other than Cline — opencode, Codex CLI, 9Router — via
+a custom OpenAI-compatible adapter.
 
-Đây KHÔNG phải công cụ bypass xác thực hay billing. Bạn vẫn cần một
-subscription ClinePass hợp lệ; mọi usage vẫn tính vào quota của bạn như
-bình thường. Project này chỉ dịch format request/response vì endpoint thật
-của ClinePass lệch chuẩn OpenAI ở vài điểm (xem chi tiết trong
-`clinepass-adapter/README.md`).
+This is NOT an auth or billing bypass tool. You still need a valid ClinePass
+subscription; all usage counts against your quota as usual. This project only
+translates request/response formats because the real ClinePass endpoint diverges
+from the OpenAI standard in a few places (see `clinepass-adapter/README.md` for
+details).
 
-## Cấu trúc
+## Structure
 
 ```
 clinepass-toolkit/
-├── clinepass-adapter/      # Core: proxy OpenAI-compatible <-> ClinePass thật
+├── clinepass-adapter/      # Core: OpenAI-compatible proxy <-> real ClinePass
 │   ├── src/
-│   │   ├── config.ts       # đọc + validate env
-│   │   ├── logger.ts       # log có cấp độ, tự redact API key
-│   │   ├── models.ts       # catalog 10 model ClinePass chính thức
+│   │   ├── config.ts       # read + validate env
+│   │   ├── logger.ts       # leveled logs, auto-redact API keys
+│   │   ├── models.ts       # catalog of 10 official ClinePass models
 │   │   ├── transform.ts    # convert request/response
-│   │   ├── upstream.ts     # fetch có timeout + retry
+│   │   ├── upstream.ts     # fetch with timeout + retry
 │   │   ├── validate.ts     # validate request body
 │   │   ├── app.ts          # Hono app + routes
 │   │   └── index.ts        # entry point
-│   └── test/                # 25 test, node:test, không cần network thật
+│   └── test/               # 32 tests, node:test, no real network needed
 │
-├── opencode-clinepass/      # Plugin opencode: tự khai báo provider trỏ vào adapter
+├── opencode-clinepass/      # opencode plugin: declares provider pointing at adapter
 │
-├── codex-clinepass/         # Config snippet + script setup cho Codex CLI
+├── codex-clinepass/         # Config snippet + setup script for Codex CLI
 │
-├── setup.sh                 # Setup 1 lệnh cho toàn bộ toolkit
-└── package.json              # npm workspaces gộp adapter + opencode plugin
+├── setup.sh                 # One-command setup for the whole toolkit
+└── package.json             # npm workspaces bundling adapter + opencode plugin
 ```
 
-**Nguyên lý chung**: mọi tool (opencode, Codex, 9Router...) đều nói chuyện
-với `clinepass-adapter` qua `http://localhost:8787/v1` — một endpoint OpenAI
-chat-completions chuẩn. Adapter lo phần dịch sang format thật ClinePass cần
-(`https://api.cline.bot/api/v1`) và dịch response ngược lại.
+**General principle**: every tool (opencode, Codex, 9Router, etc.) talks to
+`clinepass-adapter` at `http://localhost:8787/v1` — a standard OpenAI
+chat-completions endpoint. The adapter translates to the real ClinePass format
+(`https://api.cline.bot/api/v1`) and translates responses back.
 
 ```
 opencode / Codex / 9Router / curl
-        │  (chuẩn OpenAI chat-completions)
+        │  (standard OpenAI chat-completions)
         ▼
 clinepass-adapter (localhost:8787)
-        │  (format thật của ClinePass: prefix model, max_completion_tokens...)
+        │  (real ClinePass format: model prefix, max_completion_tokens...)
         ▼
-api.cline.bot (ClinePass thật)
+api.cline.bot (real ClinePass)
 ```
 
 ## Quick start
 
 ```bash
 ./setup.sh
-# mở clinepass-adapter/.env, điền CLINE_API_KEY
-npm run dev      # chạy adapter ở localhost:8787
-npm test         # chạy test (không cần key)
+# open clinepass-adapter/.env and set CLINE_API_KEY
+npm run dev      # run adapter at localhost:8787
+npm test         # run tests (no API key needed)
 ```
 
-## Gắn vào từng tool
+## Connect to each tool
 
-| Tool | Xem hướng dẫn |
+| Tool | See guide |
 |---|---|
-| **opencode** | [`opencode-clinepass/README.md`](./opencode-clinepass/README.md) — cài plugin, `opencode auth login` |
+| **opencode** | [`opencode-clinepass/README.md`](./opencode-clinepass/README.md) — install plugin, `opencode auth login` |
 | **Codex CLI** | [`codex-clinepass/README.md`](./codex-clinepass/README.md) — `cd codex-clinepass && ./setup.sh` |
-| **9Router** | Thêm adapter làm "Custom OpenAI-compatible provider" trong dashboard 9Router (base URL `http://localhost:8787/v1`), rồi trỏ tool của bạn vào endpoint chung của 9Router |
-| **curl / test thủ công** | `curl http://localhost:8787/v1/chat/completions -H "authorization: Bearer $CLINE_API_KEY" -H "content-type: application/json" -d '{"model":"glm-5.2","messages":[{"role":"user","content":"hi"}]}'` |
-| **Claude Code** | Xem lưu ý bên dưới — không có adapter riêng, và có vùng xám về ToS cần bạn tự cân nhắc |
+| **9Router** | Add the adapter as a "Custom OpenAI-compatible provider" in the 9Router dashboard (base URL `http://localhost:8787/v1`), then point your tool at 9Router's shared endpoint |
+| **curl / manual test** | `curl http://localhost:8787/v1/chat/completions -H "authorization: Bearer $CLINE_API_KEY" -H "content-type: application/json" -d '{"model":"glm-5.2","messages":[{"role":"user","content":"hi"}]}'` |
+| **Claude Code** | See note below — no dedicated adapter, and there is a ToS gray area you should weigh yourself |
 
-### Về Claude Code
+### About Claude Code
 
-Claude Code nói chuyện bằng Anthropic Messages API, khác hẳn OpenAI
-chat-completions mà adapter này implement, nên không gắn trực tiếp được.
-9Router có hỗ trợ dịch Claude Messages ↔ OpenAI-compatible sẵn, nên nếu
-muốn dùng theo hướng này thì đi qua 9Router (thêm ClinePass vào 9Router như
-trên, rồi set `ANTHROPIC_BASE_URL` của Claude Code trỏ vào endpoint
-9Router). Lưu ý: dùng `ANTHROPIC_BASE_URL` để route Claude Code sang model
-không phải của Anthropic đang là vùng xám về ToS chưa có câu trả lời chính
-thức từ Anthropic — tự cân nhắc rủi ro trước khi làm.
+Claude Code uses the Anthropic Messages API, which is very different from the
+OpenAI chat-completions API this adapter implements, so it cannot be connected
+directly. 9Router can translate Claude Messages ↔ OpenAI-compatible out of the
+box; if you want to go that route, use 9Router (add ClinePass to 9Router as
+above, then set Claude Code's `ANTHROPIC_BASE_URL` to the 9Router endpoint).
+Note: using `ANTHROPIC_BASE_URL` to route Claude Code to non-Anthropic models is
+a ToS gray area with no official answer from Anthropic yet — weigh the risk
+before doing it.
 
-## Cập nhật danh sách model
+## Updating the model list
 
-`clinepass-adapter/src/models.ts` lấy từ docs chính thức
+`clinepass-adapter/src/models.ts` is sourced from the official docs at
 [docs.cline.bot/getting-started/clinepass](https://docs.cline.bot/getting-started/clinepass).
-Đồng bộ tay với `opencode-clinepass/src/index.ts` nếu bạn cập nhật danh sách
-này.
+Manually keep it in sync with `opencode-clinepass/src/index.ts` when you update
+the list.
 
-Project có script kiểm tra sync:
+The project includes a sync check script:
 ```bash
 npm run check:model-sync
 ```
@@ -94,11 +94,11 @@ npm run check:model-sync
 ## Test & typecheck
 
 ```bash
-npm test          # chạy test suite của clinepass-adapter
+npm test          # run clinepass-adapter test suite
 npm run typecheck # type-check
 npm run check:model-sync
 ```
 
 ## License
 
-Dùng cho mục đích cá nhân, đi kèm subscription ClinePass hợp lệ của bạn.
+For personal use with your valid ClinePass subscription.

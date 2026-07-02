@@ -1,57 +1,56 @@
 # codex-clinepass
 
-Kết nối Codex CLI với ClinePass thông qua `clinepass-adapter` (package đi
-kèm). Codex không hỗ trợ "plugin" như opencode — cách chuẩn của Codex là
-khai báo `[model_providers.<id>]` trong `~/.codex/config.toml`.
+Connect Codex CLI to ClinePass through `clinepass-adapter` (bundled package).
+Codex does not support plugins like opencode — the standard Codex approach is to
+declare `[model_providers.<id>]` in `~/.codex/config.toml`.
 
-## Yêu cầu
+## Requirements
 
-`clinepass-adapter` phải đang chạy (mặc định `localhost:8787`):
+`clinepass-adapter` must be running (default `localhost:8787`):
 ```bash
 cd clinepass-adapter
 npm run dev
 ```
 
-## Cài đặt (tự động)
+## Install (automatic)
 
 ```bash
 chmod +x setup.sh
 ./setup.sh
 ```
 
-Script sẽ:
-- Backup `~/.codex/config.toml` hiện tại (nếu có)
-- Nối thêm block `[model_providers.clinepass]` vào cuối file
-- Idempotent — chạy nhiều lần không bị lặp block
+The script will:
+- Back up your current `~/.codex/config.toml` (if present)
+- Append a `[model_providers.clinepass]` block to the end of the file
+- Be idempotent — running multiple times does not duplicate the block
 
-## Cài đặt (thủ công)
+## Install (manual)
 
-Copy nội dung `config.toml.snippet` vào cuối `~/.codex/config.toml`.
-Snippet mặc định chỉ thêm provider block (không tự override model mặc định toàn
-cục). Nếu muốn đặt mặc định global, bỏ comment 2 dòng `model` /
-`model_provider` trong snippet.
+Copy the contents of `config.toml.snippet` to the end of `~/.codex/config.toml`.
+By default the snippet only adds the provider block (it does not override global
+default model). To set global defaults, uncomment the `model` / `model_provider`
+lines in the snippet.
 
-## Dùng
+## Usage
 
 ```bash
 export CLINE_API_KEY="your_clinepass_api_key"
 codex -c model_provider='"clinepass"' -c model='"glm-5.2"'
 ```
 
-Hoặc set `model` / `model_provider` làm mặc định ngay trong
-`~/.codex/config.toml` (dòng gợi ý đang để comment trong
-`config.toml.snippet`) để khỏi phải gõ `-c` mỗi lần.
+Or set `model` / `model_provider` as defaults in `~/.codex/config.toml` (hint
+lines are commented in `config.toml.snippet`) so you do not need `-c` every time.
 
-## Vì sao `wire_api = "chat"`
+## Why `wire_api = "chat"`
 
-Codex hỗ trợ 2 kiểu API: `responses` (endpoint `/responses`, mặc định) và
-`chat` (endpoint `/chat/completions`, chuẩn OpenAI cũ hơn). `clinepass-adapter`
-chỉ implement `/chat/completions`, nên phải set `wire_api = "chat"` — để mặc
-định `responses` sẽ ra lỗi 404.
+Codex supports two API styles: `responses` (endpoint `/responses`, default) and
+`chat` (endpoint `/chat/completions`, older OpenAI style). `clinepass-adapter`
+only implements `/chat/completions`, so you must set `wire_api = "chat"` —
+leaving the default `responses` will return 404.
 
-## Đổi model
+## Change model
 
-Model ID Codex dùng chính là field `model` gửi thẳng cho adapter — dùng đúng
-id ngắn khai báo trong `clinepass-adapter/src/models.ts` (vd `glm-5.2`,
-`kimi-k2.7-code`, `kimi-k2.6`), adapter tự thêm prefix `cline-pass/` khi
-forward lên ClinePass thật.
+The model ID Codex uses is the `model` field sent straight to the adapter — use
+the short IDs from `clinepass-adapter/src/models.ts` (e.g. `glm-5.2`,
+`kimi-k2.7-code`, `kimi-k2.6`); the adapter adds the `cline-pass/` prefix when
+forwarding to real ClinePass.

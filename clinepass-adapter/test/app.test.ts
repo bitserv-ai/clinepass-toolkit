@@ -1,11 +1,11 @@
 import { test, before, after, mock } from "node:test";
 import assert from "node:assert/strict";
 
-// Set env TRƯỚC khi import app (config đọc env lúc module load)
+// Set env BEFORE importing app (config reads env at module load)
 process.env.CLINE_API_KEY = "test-default-key";
-process.env.UPSTREAM_MAX_RETRIES = "0"; // test nhanh, khỏi chờ retry backoff
+process.env.UPSTREAM_MAX_RETRIES = "0"; // fast tests, skip retry backoff
 process.env.STREAM_IDLE_TIMEOUT_MS = "40";
-process.env.LOG_LEVEL = "error"; // im lặng log khi chạy test
+process.env.LOG_LEVEL = "error"; // silence logs during tests
 
 const { app } = await import("../src/app.js");
 
@@ -30,14 +30,14 @@ function makeSseResponse(chunks: string[], options?: { close?: boolean }): Respo
   );
 }
 
-test("GET /health trả 200", async () => {
+test("GET /health returns 200", async () => {
   const res = await app.request("/health");
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.ok, true);
 });
 
-test("GET /v1/models trả đủ 10 model", async () => {
+test("GET /v1/models returns all 10 models", async () => {
   const res = await app.request("/v1/models");
   assert.equal(res.status, 200);
   const body = await res.json();
@@ -45,7 +45,7 @@ test("GET /v1/models trả đủ 10 model", async () => {
   assert.ok(body.data.some((m: any) => m.id === "glm-5.2"));
 });
 
-test("POST /v1/chat/completions: request body thiếu messages -> 400", async () => {
+test("POST /v1/chat/completions: missing messages -> 400", async () => {
   const res = await app.request("/v1/chat/completions", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -56,7 +56,7 @@ test("POST /v1/chat/completions: request body thiếu messages -> 400", async ()
   assert.ok(body.error.message.includes("messages"));
 });
 
-test("POST /v1/chat/completions: stream phải là boolean", async () => {
+test("POST /v1/chat/completions: stream must be boolean", async () => {
   const res = await app.request("/v1/chat/completions", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -71,7 +71,7 @@ test("POST /v1/chat/completions: stream phải là boolean", async () => {
   assert.match(body.error.message, /stream/);
 });
 
-test("POST /v1/chat/completions: max_tokens phải là số nguyên dương", async () => {
+test("POST /v1/chat/completions: max_tokens must be a positive integer", async () => {
   const res = await app.request("/v1/chat/completions", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -86,7 +86,7 @@ test("POST /v1/chat/completions: max_tokens phải là số nguyên dương", as
   assert.match(body.error.message, /max_tokens/);
 });
 
-test("POST /v1/chat/completions: reasoning_effort lạ -> 400", async () => {
+test("POST /v1/chat/completions: invalid reasoning_effort -> 400", async () => {
   const res = await app.request("/v1/chat/completions", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -101,17 +101,17 @@ test("POST /v1/chat/completions: reasoning_effort lạ -> 400", async () => {
   assert.match(body.error.message, /reasoning_effort/);
 });
 
-test("POST /v1/chat/completions: forward đúng, convert response reasoning", async () => {
+test("POST /v1/chat/completions: forwards correctly and converts reasoning response", async () => {
   global.fetch = mock.fn(async (url: string, init: RequestInit) => {
     assert.equal(url, "https://api.cline.bot/api/v1/chat/completions");
     const sentBody = JSON.parse(init.body as string);
-    assert.equal(sentBody.model, "cline-pass/glm-5.2"); // đã thêm prefix đúng
-    assert.equal(sentBody.max_completion_tokens, 500); // đã convert đúng
+    assert.equal(sentBody.model, "cline-pass/glm-5.2"); // prefix added correctly
+    assert.equal(sentBody.max_completion_tokens, 500); // converted correctly
     assert.equal(sentBody.max_tokens, undefined);
 
     return new Response(
       JSON.stringify({
-        choices: [{ message: { content: "hi", reasoning: "vì lý do X" } }],
+        choices: [{ message: { content: "hi", reasoning: "because X" } }],
       }),
       { status: 200, headers: { "content-type": "application/json" } },
     );
@@ -129,12 +129,12 @@ test("POST /v1/chat/completions: forward đúng, convert response reasoning", as
 
   assert.equal(res.status, 200);
   const body = await res.json();
-  assert.equal(body.choices[0].message.reasoning_content, "vì lý do X");
+  assert.equal(body.choices[0].message.reasoning_content, "because X");
 
   global.fetch = originalFetch;
 });
 
-test("POST /v1/chat/completions: stream flush chunk cuối không có newline", async () => {
+test("POST /v1/chat/completions: stream flushes final chunk without newline", async () => {
   global.fetch = mock.fn(async () => {
     return makeSseResponse([
       'data: {"choices":[{"delta":{"reasoning":"thinking"}}]}',
@@ -158,7 +158,7 @@ test("POST /v1/chat/completions: stream flush chunk cuối không có newline", 
   global.fetch = originalFetch;
 });
 
-test("POST /v1/chat/completions: stream treo quá lâu -> trả stream error + DONE", async () => {
+test("POST /v1/chat/completions: stream idle too long -> stream error + DONE", async () => {
   global.fetch = mock.fn(async () => {
     return makeSseResponse([
       'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n',
@@ -182,7 +182,7 @@ test("POST /v1/chat/completions: stream treo quá lâu -> trả stream error + D
   global.fetch = originalFetch;
 });
 
-test("POST /v1/chat/completions: upstream trả 401 -> forward nguyên status + message", async () => {
+test("POST /v1/chat/completions: upstream 401 -> forward status + message", async () => {
   global.fetch = mock.fn(async () => {
     return new Response(JSON.stringify({ error: { message: "Invalid API key" } }), {
       status: 401,
@@ -206,7 +206,7 @@ test("POST /v1/chat/completions: upstream trả 401 -> forward nguyên status + 
   global.fetch = originalFetch;
 });
 
-test("POST /v1/chat/completions: lỗi mạng (fetch throw) -> 502", async () => {
+test("POST /v1/chat/completions: network error (fetch throw) -> 502", async () => {
   global.fetch = mock.fn(async () => {
     throw new Error("ECONNREFUSED");
   }) as any;

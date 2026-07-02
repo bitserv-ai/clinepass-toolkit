@@ -1,12 +1,12 @@
-# Thêm đoạn này vào ~/.codex/config.toml (KHÔNG ghi đè, chỉ nối thêm).
+# Append this block to ~/.codex/config.toml (do NOT overwrite — append only).
 #
-# Cách hoạt động: Codex gọi thẳng vào clinepass-adapter (localhost:8787),
-# adapter xử lý các quirk của ClinePass (prefix cline-pass/, max_completion_tokens,
-# reasoning_effort, field reasoning...) rồi forward lên api.cline.bot thật.
-# Codex KHÔNG gọi trực tiếp ClinePass — phải có adapter đang chạy.
+# How it works: Codex calls clinepass-adapter directly (localhost:8787).
+# The adapter handles ClinePass quirks (cline-pass/ prefix, max_completion_tokens,
+# reasoning_effort, reasoning fields...) then forwards to real api.cline.bot.
+# Codex does NOT call ClinePass directly — the adapter must be running.
 #
-# wire_api = "chat" vì adapter chỉ implement /chat/completions (Chat
-# Completions style), không implement /responses.
+# wire_api = "chat" because the adapter only implements /chat/completions (Chat
+# Completions style), not /responses.
 
 [model_providers.clinepass]
 name = "ClinePass (via adapter)"
@@ -15,6 +15,6 @@ env_key = "CLINE_API_KEY"
 wire_api = "chat"
 requires_openai_auth = false
 
-# Tuỳ chọn: đặt mặc định global nếu bạn muốn không cần -c mỗi lần
+# Optional: set global defaults if you do not want -c flags every time
 # model = "glm-5.2"
 # model_provider = "clinepass"

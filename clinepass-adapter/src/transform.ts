@@ -8,9 +8,9 @@ const VALID_REASONING_EFFORTS = new Set([
   "xhigh",
 ]);
 
-// ClinePass trả HTTP 500 nếu reasoning_effort = "max" (giá trị chuẩn ở nhiều
-// client khác, kể cả opencode). Map "max" -> "xhigh" (mức cao nhất thực sự
-// được hỗ trợ). Giá trị lạ thì bỏ qua để tránh tăng usage ngoài ý muốn.
+// ClinePass returns HTTP 500 if reasoning_effort = "max" (a common value in many
+// clients, including opencode). Map "max" -> "xhigh" (the highest level actually
+// supported). Unknown values are dropped to avoid unintended usage spikes.
 function normalizeReasoningEffort(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const normalized = value.trim().toLowerCase();
@@ -20,20 +20,20 @@ function normalizeReasoningEffort(value: unknown): string | undefined {
 }
 
 /**
- * Convert request OpenAI-compatible chuẩn (như opencode / 9router gửi lên)
- * thành body thật ClinePass cần.
+ * Convert a standard OpenAI-compatible request (as sent by opencode / 9router)
+ * into the body ClinePass actually expects.
  */
 export function toUpstreamRequestBody(clientBody: Record<string, any>) {
   const body: Record<string, any> = { ...clientBody };
 
-  // 1. Model ID cần prefix cline-pass/
+  // 1. Model ID needs cline-pass/ prefix
   if (typeof body.model === "string") {
     body.model = resolveUpstreamModelId(body.model);
   }
 
   // 2. max_tokens -> max_completion_tokens
-  //    (Fireworks routing layer tính reasoning tokens vào max_tokens, nên
-  //    phải dùng max_completion_tokens để còn budget cho phần content)
+  //    (Fireworks routing layer counts reasoning tokens toward max_tokens, so
+  //    max_completion_tokens is required to leave budget for content)
   if (
     Number.isInteger(body.max_tokens)
     && Number(body.max_tokens) > 0
@@ -43,7 +43,7 @@ export function toUpstreamRequestBody(clientBody: Record<string, any>) {
   }
   delete body.max_tokens;
 
-  // 3. reasoning_effort: chuẩn hoá, tránh lỗi 500 vì "max"
+  // 3. reasoning_effort: normalize to avoid HTTP 500 from "max"
   if (body.reasoning_effort !== undefined) {
     const normalized = normalizeReasoningEffort(body.reasoning_effort);
     if (normalized) body.reasoning_effort = normalized;
@@ -54,8 +54,8 @@ export function toUpstreamRequestBody(clientBody: Record<string, any>) {
 }
 
 /**
- * Convert response non-streaming từ ClinePass về chuẩn OpenAI để client
- * (opencode/9router) hiểu đúng field reasoning.
+ * Convert a non-streaming ClinePass response to standard OpenAI format so
+ * clients (opencode/9router) read the reasoning field correctly.
  */
 export function fromUpstreamResponseBody(upstreamBody: any) {
   if (!upstreamBody?.choices) return upstreamBody;
@@ -70,10 +70,10 @@ export function fromUpstreamResponseBody(upstreamBody: any) {
 }
 
 /**
- * Convert 1 chunk SSE (dạng "data: {...}") từ ClinePass sang chuẩn OpenAI.
- * ClinePass dùng delta.reasoning thay vì delta.reasoning_content, và có thêm
- * field phụ không chuẩn reasoning_details — ta giữ nguyên field gốc để
- * không mất data, chỉ bổ sung field chuẩn để client generic đọc được.
+ * Convert one SSE chunk ("data: {...}") from ClinePass to OpenAI standard.
+ * ClinePass uses delta.reasoning instead of delta.reasoning_content, and adds
+ * non-standard reasoning_details — we keep original fields to avoid data loss
+ * and add the standard field so generic clients can read it.
  */
 export function transformStreamChunk(rawLine: string): string {
   if (!rawLine.startsWith("data:")) return rawLine;
@@ -93,7 +93,7 @@ export function transformStreamChunk(rawLine: string): string {
     }
     return `data: ${JSON.stringify(json)}`;
   } catch {
-    // Không parse được thì forward nguyên văn, đừng làm hỏng stream
+    // If parsing fails, forward as-is — do not break the stream
     return rawLine;
   }
 }

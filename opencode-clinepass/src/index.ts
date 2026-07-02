@@ -1,20 +1,19 @@
 import type { Plugin } from "@opencode-ai/plugin";
 
-// Adapter clinepass-adapter (xem package riêng "clinepass-adapter") xử lý các
-// quirk của ClinePass (prefix cline-pass/, max_completion_tokens,
-// reasoning_effort, field reasoning...). Plugin này chỉ khai báo provider
-// trong config của opencode để trỏ vào adapter đó — không tự làm transform
-// request/response bên trong plugin, để tránh trùng logic và dễ bảo trì.
+// clinepass-adapter (see the separate "clinepass-adapter" package) handles
+// ClinePass quirks (cline-pass/ prefix, max_completion_tokens, reasoning_effort,
+// reasoning fields...). This plugin only declares a provider in opencode's
+// config pointing at that adapter — it does not transform request/response
+// inside the plugin, to avoid duplicated logic and ease maintenance.
 //
-// Mặc định trỏ vào adapter chạy local. Nếu bạn deploy adapter ở nơi khác
-// (VPS, container...), set biến môi trường CLINEPASS_ADAPTER_URL trước khi
-// chạy opencode.
+// Defaults to the locally running adapter. If you deploy the adapter elsewhere
+// (VPS, container...), set CLINEPASS_ADAPTER_URL before running opencode.
 const ADAPTER_BASE_URL =
   process.env.CLINEPASS_ADAPTER_URL ?? "http://localhost:8787/v1";
 
-// Danh sách model hiển thị trong /models picker của opencode. Phải khớp với
-// các id ngắn khai báo trong clinepass-adapter/src/models.ts (KHÔNG phải id
-// đầy đủ có prefix cline-pass/ — adapter tự thêm prefix đó).
+// Models shown in opencode's /models picker. Must match the short IDs declared
+// in clinepass-adapter/src/models.ts (NOT the full cline-pass/ prefixed IDs —
+// the adapter adds that prefix).
 const MODELS: Record<string, { name: string }> = {
   "glm-5.2": { name: "GLM 5.2 (ClinePass)" },
   "kimi-k2.7-code": { name: "Kimi K2.7 Code (ClinePass)" },

@@ -3,8 +3,8 @@ import type { Config } from "./config.js";
 const LEVELS = { debug: 0, info: 1, warn: 2, error: 3 } as const;
 type Level = keyof typeof LEVELS;
 
-// Redact bất kỳ chuỗi nào trông giống Bearer token trước khi log, để lỡ log
-// nguyên request/response cũng không rò rỉ API key ra console/log file.
+// Redact any string that looks like a Bearer token before logging, so even full
+// request/response logs do not leak API keys to console/log files.
 function redact(input: unknown, seen = new WeakSet<object>()): unknown {
   if (typeof input === "string") {
     return input

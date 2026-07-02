@@ -2,7 +2,7 @@
   "name": "clinepass-toolkit",
   "version": "1.0.0",
   "private": true,
-  "description": "Dùng ClinePass (Cline) ngoài Cline: adapter OpenAI-compatible + plugin opencode + config Codex CLI",
+  "description": "Use ClinePass (Cline) outside Cline: OpenAI-compatible adapter + opencode plugin + Codex CLI config",
   "workspaces": [
     "clinepass-adapter",
     "opencode-clinepass"

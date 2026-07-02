@@ -92,7 +92,7 @@ app.get("/health", (c) =>
 );
 
 // --- /v1/models --------------------------------------------------------
-// ClinePass không có endpoint này (404 upstream). Trả về catalog local.
+// ClinePass has no such endpoint (404 upstream). Return local catalog.
 app.get("/v1/models", (c) => {
   return c.json({
     object: "list",
@@ -110,7 +110,7 @@ app.post("/v1/chat/completions", async (c) => {
   const apiKey = resolveApiKey(c);
 
   if (!apiKey) {
-    logger.warn("Thiếu API key", { requestId });
+    logger.warn("Missing API key", { requestId });
     return errorResponse(
       c,
       401,
@@ -127,7 +127,7 @@ app.post("/v1/chat/completions", async (c) => {
     return errorResponse(
       c,
       400,
-      "Request body không phải JSON hợp lệ",
+      "Request body is not valid JSON",
       "invalid_request_error",
       "invalid_json",
     );
@@ -135,7 +135,7 @@ app.post("/v1/chat/completions", async (c) => {
 
   const validationError = validateChatCompletionBody(clientBody);
   if (validationError) {
-    logger.warn("Request body không hợp lệ", { requestId, reason: validationError.message });
+    logger.warn("Invalid request body", { requestId, reason: validationError.message });
     return errorResponse(
       c,
       400,
@@ -148,7 +148,7 @@ app.post("/v1/chat/completions", async (c) => {
   const upstreamBody = toUpstreamRequestBody(clientBody as Record<string, unknown>);
   const isStream = Boolean(upstreamBody.stream);
 
-  logger.info("Forward request lên ClinePass", {
+  logger.info("Forwarding request to ClinePass", {
     requestId,
     model: upstreamBody.model,
     stream: isStream,
@@ -165,14 +165,14 @@ app.post("/v1/chat/completions", async (c) => {
       logger,
     });
   } catch (err) {
-    logger.error("Không kết nối được ClinePass sau khi retry", {
+    logger.error("Could not connect to ClinePass after retries", {
       requestId,
       error: (err as Error)?.message,
     });
     return errorResponse(
       c,
       502,
-      "Không thể kết nối tới ClinePass (timeout hoặc lỗi mạng). Thử lại sau.",
+      "Could not connect to ClinePass (timeout or network error). Try again later.",
       "api_connection_error",
       "upstream_network_error",
     );
@@ -180,7 +180,7 @@ app.post("/v1/chat/completions", async (c) => {
 
   if (!upstreamRes.ok) {
     const errText = await upstreamRes.text();
-    logger.warn("ClinePass trả lỗi", { requestId, status: upstreamRes.status });
+    logger.warn("ClinePass returned an error", { requestId, status: upstreamRes.status });
     const contentType = upstreamRes.headers.get("content-type") ?? "";
     if (contentType.includes("application/json")) {
       try {
@@ -197,7 +197,7 @@ app.post("/v1/chat/completions", async (c) => {
           return c.json(normalized, upstreamRes.status as any);
         }
       } catch {
-        // fallback về format error chuẩn bên dưới
+        // fallback to standard error format below
       }
     }
     const fallbackMessage = toSingleLine(errText) || `ClinePass upstream error (${upstreamRes.status})`;
@@ -218,12 +218,12 @@ app.post("/v1/chat/completions", async (c) => {
       return errorResponse(
         c,
         502,
-        "ClinePass trả về response không phải JSON hợp lệ",
+        "ClinePass returned a non-JSON response",
         "upstream_error",
         "invalid_upstream_json",
       );
     }
-    logger.info("Request hoàn tất (non-stream)", { requestId });
+    logger.info("Request completed (non-stream)", { requestId });
     return c.json(fromUpstreamResponseBody(json));
   }
 
@@ -231,14 +231,14 @@ app.post("/v1/chat/completions", async (c) => {
     return errorResponse(
       c,
       502,
-      "ClinePass trả stream rỗng (missing response body)",
+      "ClinePass returned an empty stream (missing response body)",
       "upstream_error",
       "missing_upstream_body",
     );
   }
   const upstreamStreamBody = upstreamRes.body;
 
-  // Streaming: đọc SSE từ upstream, transform từng chunk, forward tiếp
+  // Streaming: read SSE from upstream, transform each chunk, forward to client
   return new Response(
     new ReadableStream({
       async start(controller) {
@@ -252,7 +252,7 @@ app.post("/v1/chat/completions", async (c) => {
           try {
             controller.enqueue(encoder.encode(text));
           } catch {
-            // Client đã đóng kết nối hoặc stream đã kết thúc.
+            // Client closed the connection or the stream already ended.
           }
         };
 
@@ -285,10 +285,10 @@ app.post("/v1/chat/completions", async (c) => {
             processLine(buffer.endsWith("\r") ? buffer.slice(0, -1) : buffer);
           }
           if (!sawDone) enqueueSafely("data: [DONE]\n\n");
-          logger.info("Request hoàn tất (stream)", { requestId });
+          logger.info("Request completed (stream)", { requestId });
         } catch (err) {
           const message = (err as Error)?.message ?? "unknown stream error";
-          logger.error("Lỗi giữa chừng khi đọc stream từ upstream", {
+          logger.error("Error while reading upstream stream", {
             requestId,
             error: message,
           });
@@ -326,13 +326,13 @@ app.post("/v1/chat/completions", async (c) => {
 app.notFound((c) => errorResponse(
   c,
   404,
-  `Không có route ${c.req.method} ${c.req.path}`,
+  `No route for ${c.req.method} ${c.req.path}`,
   "invalid_request_error",
   "route_not_found",
 ));
 
 app.onError((err, c) => {
-  logger.error("Lỗi không mong đợi", {
+  logger.error("Unexpected error", {
     error: err.message,
     ...(config.logLevel === "debug" ? { stack: err.stack } : {}),
   });

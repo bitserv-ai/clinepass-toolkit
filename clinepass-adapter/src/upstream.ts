@@ -9,10 +9,10 @@ export interface FetchUpstreamOptions {
   logger: Logger;
 }
 
-// Lỗi mạng (timeout, DNS fail, connection reset...) đáng để retry.
-// Lỗi HTTP hợp lệ (401, 400, 429, 500 từ chính ClinePass) KHÔNG retry ở đây —
-// để nguyên cho caller xử lý và trả đúng status code về client, tránh
-// che giấu lỗi thật hoặc nhân đôi side-effect không cần thiết.
+// Network errors (timeout, DNS failure, connection reset...) are worth retrying.
+// Valid HTTP errors (401, 400, 429, 500 from ClinePass itself) are NOT retried
+// here — left to the caller to handle and return the correct status code,
+// avoiding hidden errors or duplicated side effects.
 export async function fetchUpstream(opts: FetchUpstreamOptions): Promise<Response> {
   const { url, body, apiKey, timeoutMs, maxRetries, logger } = opts;
   let lastError: unknown;
@@ -37,13 +37,13 @@ export async function fetchUpstream(opts: FetchUpstreamOptions): Promise<Respons
       clearTimeout(timer);
       lastError = err;
       const isAbort = err instanceof Error && err.name === "AbortError";
-      logger.warn("Upstream fetch thất bại, sẽ thử lại nếu còn lượt", {
+      logger.warn("Upstream fetch failed, will retry if attempts remain", {
         attempt: attempt + 1,
         maxRetries,
         reason: isAbort ? "timeout" : (err as Error)?.message,
       });
       if (attempt < maxRetries) {
-        // Backoff tuyến tính đơn giản: 300ms, 600ms, 900ms...
+        // Simple linear backoff: 300ms, 600ms, 900ms...
         await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
       }
     }
@@ -51,5 +51,5 @@ export async function fetchUpstream(opts: FetchUpstreamOptions): Promise<Respons
 
   throw lastError instanceof Error
     ? lastError
-    : new Error("Upstream fetch thất bại không rõ lý do");
+    : new Error("Upstream fetch failed for unknown reason");
 }

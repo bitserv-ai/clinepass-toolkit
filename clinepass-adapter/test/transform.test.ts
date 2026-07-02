@@ -8,19 +8,19 @@ import {
 import { validateChatCompletionBody } from "../src/validate.js";
 import { resolveUpstreamModelId } from "../src/models.js";
 
-test("resolveUpstreamModelId: thêm prefix cline-pass/ cho id ngắn", () => {
+test("resolveUpstreamModelId: adds cline-pass/ prefix for short id", () => {
   assert.equal(resolveUpstreamModelId("glm-5.2"), "cline-pass/glm-5.2");
 });
 
-test("resolveUpstreamModelId: giữ nguyên nếu đã có prefix", () => {
+test("resolveUpstreamModelId: keeps id when prefix already present", () => {
   assert.equal(resolveUpstreamModelId("cline-pass/glm-5.2"), "cline-pass/glm-5.2");
 });
 
-test("resolveUpstreamModelId: model lạ vẫn được thêm prefix (forward best-effort)", () => {
+test("resolveUpstreamModelId: unknown model still gets prefix (best-effort forward)", () => {
   assert.equal(resolveUpstreamModelId("some-new-model"), "cline-pass/some-new-model");
 });
 
-test("toUpstreamRequestBody: convert max_tokens -> max_completion_tokens", () => {
+test("toUpstreamRequestBody: converts max_tokens -> max_completion_tokens", () => {
   const out = toUpstreamRequestBody({ model: "glm-5.2", max_tokens: 1000 });
   assert.equal(out.max_completion_tokens, 1000);
   assert.equal(out.max_tokens, undefined);
@@ -31,7 +31,7 @@ test("toUpstreamRequestBody: reasoning_effort 'max' -> 'xhigh'", () => {
   assert.equal(out.reasoning_effort, "xhigh");
 });
 
-test("toUpstreamRequestBody: reasoning_effort hợp lệ giữ nguyên", () => {
+test("toUpstreamRequestBody: valid reasoning_effort unchanged", () => {
   const out = toUpstreamRequestBody({ model: "glm-5.2", reasoning_effort: "low" });
   assert.equal(out.reasoning_effort, "low");
 });
@@ -41,12 +41,12 @@ test("toUpstreamRequestBody: reasoning_effort trim + lowercase", () => {
   assert.equal(out.reasoning_effort, "high");
 });
 
-test("toUpstreamRequestBody: reasoning_effort lạ thì loại bỏ", () => {
+test("toUpstreamRequestBody: unknown reasoning_effort removed", () => {
   const out = toUpstreamRequestBody({ model: "glm-5.2", reasoning_effort: "ultra" });
   assert.equal(out.reasoning_effort, undefined);
 });
 
-test("toUpstreamRequestBody: không đụng vào field khác", () => {
+test("toUpstreamRequestBody: does not touch other fields", () => {
   const out = toUpstreamRequestBody({
     model: "glm-5.2",
     messages: [{ role: "user", content: "hi" }],
@@ -56,55 +56,55 @@ test("toUpstreamRequestBody: không đụng vào field khác", () => {
   assert.deepEqual(out.messages, [{ role: "user", content: "hi" }]);
 });
 
-test("fromUpstreamResponseBody: bổ sung reasoning_content từ reasoning", () => {
+test("fromUpstreamResponseBody: adds reasoning_content from reasoning", () => {
   const out = fromUpstreamResponseBody({
-    choices: [{ message: { content: "hi", reasoning: "vì..." } }],
+    choices: [{ message: { content: "hi", reasoning: "because..." } }],
   });
-  assert.equal(out.choices[0].message.reasoning_content, "vì...");
-  assert.equal(out.choices[0].message.reasoning, "vì..."); // giữ nguyên field gốc
+  assert.equal(out.choices[0].message.reasoning_content, "because...");
+  assert.equal(out.choices[0].message.reasoning, "because..."); // keep original field
 });
 
-test("fromUpstreamResponseBody: không crash nếu thiếu choices", () => {
+test("fromUpstreamResponseBody: does not crash when choices missing", () => {
   const out = fromUpstreamResponseBody({ foo: "bar" });
   assert.deepEqual(out, { foo: "bar" });
 });
 
-test("transformStreamChunk: bổ sung delta.reasoning_content", () => {
-  const line = 'data: {"choices":[{"delta":{"reasoning":"suy nghĩ..."}}]}';
+test("transformStreamChunk: adds delta.reasoning_content", () => {
+  const line = 'data: {"choices":[{"delta":{"reasoning":"thinking..."}}]}';
   const out = transformStreamChunk(line);
   const parsed = JSON.parse(out.slice(5));
-  assert.equal(parsed.choices[0].delta.reasoning_content, "suy nghĩ...");
+  assert.equal(parsed.choices[0].delta.reasoning_content, "thinking...");
 });
 
-test("transformStreamChunk: giữ nguyên [DONE]", () => {
+test("transformStreamChunk: keeps [DONE] unchanged", () => {
   assert.equal(transformStreamChunk("data: [DONE]"), "data: [DONE]");
 });
 
-test("transformStreamChunk: không phải dòng data thì giữ nguyên", () => {
+test("transformStreamChunk: non-data line unchanged", () => {
   assert.equal(transformStreamChunk("event: ping"), "event: ping");
 });
 
-test("transformStreamChunk: JSON hỏng thì forward nguyên văn, không throw", () => {
+test("transformStreamChunk: invalid JSON forwarded as-is, no throw", () => {
   const bad = "data: {not valid json";
   assert.equal(transformStreamChunk(bad), bad);
 });
 
-test("validateChatCompletionBody: thiếu model", () => {
+test("validateChatCompletionBody: missing model", () => {
   const err = validateChatCompletionBody({ messages: [{ role: "user", content: "hi" }] });
   assert.ok(err?.message.includes("model"));
 });
 
-test("validateChatCompletionBody: thiếu messages", () => {
+test("validateChatCompletionBody: missing messages", () => {
   const err = validateChatCompletionBody({ model: "glm-5.2" });
   assert.ok(err?.message.includes("messages"));
 });
 
-test("validateChatCompletionBody: messages rỗng", () => {
+test("validateChatCompletionBody: empty messages", () => {
   const err = validateChatCompletionBody({ model: "glm-5.2", messages: [] });
   assert.ok(err?.message.includes("messages"));
 });
 
-test("validateChatCompletionBody: body hợp lệ -> null", () => {
+test("validateChatCompletionBody: valid body -> null", () => {
   const err = validateChatCompletionBody({
     model: "glm-5.2",
     messages: [{ role: "user", content: "hi" }],
@@ -112,7 +112,7 @@ test("validateChatCompletionBody: body hợp lệ -> null", () => {
   assert.equal(err, null);
 });
 
-test("validateChatCompletionBody: message thiếu role", () => {
+test("validateChatCompletionBody: message missing role", () => {
   const err = validateChatCompletionBody({
     model: "glm-5.2",
     messages: [{ content: "hi" }],
