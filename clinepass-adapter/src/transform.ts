@@ -10,12 +10,13 @@ const VALID_REASONING_EFFORTS = new Set([
 
 // ClinePass trả HTTP 500 nếu reasoning_effort = "max" (giá trị chuẩn ở nhiều
 // client khác, kể cả opencode). Map "max" -> "xhigh" (mức cao nhất thực sự
-// được hỗ trợ), và bất kỳ giá trị lạ nào khác cũng fallback về "xhigh".
+// được hỗ trợ). Giá trị lạ thì bỏ qua để tránh tăng usage ngoài ý muốn.
 function normalizeReasoningEffort(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
-  if (VALID_REASONING_EFFORTS.has(value)) return value;
-  if (value === "max") return "xhigh";
-  return "xhigh";
+  const normalized = value.trim().toLowerCase();
+  if (VALID_REASONING_EFFORTS.has(normalized)) return normalized;
+  if (normalized === "max") return "xhigh";
+  return undefined;
 }
 
 /**
@@ -33,7 +34,11 @@ export function toUpstreamRequestBody(clientBody: Record<string, any>) {
   // 2. max_tokens -> max_completion_tokens
   //    (Fireworks routing layer tính reasoning tokens vào max_tokens, nên
   //    phải dùng max_completion_tokens để còn budget cho phần content)
-  if (body.max_tokens !== undefined && body.max_completion_tokens === undefined) {
+  if (
+    Number.isInteger(body.max_tokens)
+    && Number(body.max_tokens) > 0
+    && body.max_completion_tokens === undefined
+  ) {
     body.max_completion_tokens = body.max_tokens;
   }
   delete body.max_tokens;

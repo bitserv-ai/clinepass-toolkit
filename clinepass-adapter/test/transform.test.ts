@@ -36,6 +36,16 @@ test("toUpstreamRequestBody: reasoning_effort hợp lệ giữ nguyên", () => {
   assert.equal(out.reasoning_effort, "low");
 });
 
+test("toUpstreamRequestBody: reasoning_effort trim + lowercase", () => {
+  const out = toUpstreamRequestBody({ model: "glm-5.2", reasoning_effort: "  HIGH " });
+  assert.equal(out.reasoning_effort, "high");
+});
+
+test("toUpstreamRequestBody: reasoning_effort lạ thì loại bỏ", () => {
+  const out = toUpstreamRequestBody({ model: "glm-5.2", reasoning_effort: "ultra" });
+  assert.equal(out.reasoning_effort, undefined);
+});
+
 test("toUpstreamRequestBody: không đụng vào field khác", () => {
   const out = toUpstreamRequestBody({
     model: "glm-5.2",

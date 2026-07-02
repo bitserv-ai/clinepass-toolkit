@@ -8,12 +8,13 @@
 # wire_api = "chat" vì adapter chỉ implement /chat/completions (Chat
 # Completions style), không implement /responses.
 
-model = "glm-5.2"
-model_provider = "clinepass"
-
 [model_providers.clinepass]
 name = "ClinePass (via adapter)"
 base_url = "http://localhost:8787/v1"
 env_key = "CLINE_API_KEY"
 wire_api = "chat"
 requires_openai_auth = false
+
+# Tuỳ chọn: đặt mặc định global nếu bạn muốn không cần -c mỗi lần
+# model = "glm-5.2"
+# model_provider = "clinepass"

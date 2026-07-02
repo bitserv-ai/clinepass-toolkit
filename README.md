@@ -86,11 +86,17 @@ thức từ Anthropic — tự cân nhắc rủi ro trước khi làm.
 Đồng bộ tay với `opencode-clinepass/src/index.ts` nếu bạn cập nhật danh sách
 này.
 
+Project có script kiểm tra sync:
+```bash
+npm run check:model-sync
+```
+
 ## Test & typecheck
 
 ```bash
 npm test          # chạy test suite của clinepass-adapter
 npm run typecheck # type-check
+npm run check:model-sync
 ```
 
 ## License

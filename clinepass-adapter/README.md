@@ -62,10 +62,14 @@ npm test            # 25 test, không cần API key hay network thật
 
 | Biến | Mặc định | Ghi chú |
 |---|---|---|
+| `HOST` | `127.0.0.1` | Host adapter lắng nghe (`0.0.0.0` nếu bạn muốn expose ra ngoài) |
 | `PORT` | `8787` | Port adapter lắng nghe |
 | `CLINE_API_KEY` | (không) | Fallback key nếu client không tự gửi `Authorization` header |
+| `REQUIRE_AUTH_HEADER` | `false` | `true` để bắt buộc mọi request phải có `Authorization: Bearer ...` (không dùng fallback env key) |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost,http://127.0.0.1` | Danh sách origin cho browser request (CSV), dùng `*` để mở toàn bộ |
 | `CLINEPASS_UPSTREAM_BASE` | `https://api.cline.bot/api/v1` | Đổi nếu Cline thay đổi endpoint |
 | `UPSTREAM_TIMEOUT_MS` | `120000` | Timeout mỗi lần gọi upstream |
+| `STREAM_IDLE_TIMEOUT_MS` | `120000` | Idle-timeout khi đọc stream SSE từ upstream |
 | `UPSTREAM_MAX_RETRIES` | `2` | Số lần retry khi lỗi mạng (không tính lỗi HTTP) |
 | `LOG_LEVEL` | `info` | `debug` \| `info` \| `warn` \| `error` |
 
@@ -87,9 +91,11 @@ tự thêm prefix `cline-pass/`, adapter lo phần đó.
 
 ## Production notes
 
-- Chạy local (`localhost`) là đủ cho use-case cá nhân. Nếu deploy public,
-  thêm auth/rate-limit riêng vì bất kỳ ai gọi được adapter cũng tiêu quota
-  ClinePass của bạn (adapter hiện không tự giới hạn request).
+- Mặc định adapter bind `127.0.0.1` để tránh lộ cổng ra mạng ngoài. Chỉ set
+  `HOST=0.0.0.0` khi bạn chủ động muốn expose.
+- Nếu deploy public, bật `REQUIRE_AUTH_HEADER=true`, giới hạn
+  `CORS_ALLOWED_ORIGINS`, và thêm auth/rate-limit ngoài adapter vì bất kỳ ai
+  gọi được adapter cũng có thể tiêu quota ClinePass của bạn.
 - Log KHÔNG bao giờ in ra API key thật (tự động redact `Bearer <token>`),
   nhưng vẫn nên tránh log ra nơi công khai nếu log chứa nội dung message của
   người dùng.

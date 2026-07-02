@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 // Set env TRƯỚC khi import app (config đọc env lúc module load)
 process.env.CLINE_API_KEY = "test-default-key";
 process.env.UPSTREAM_MAX_RETRIES = "0"; // test nhanh, khỏi chờ retry backoff
+process.env.STREAM_IDLE_TIMEOUT_MS = "40";
 process.env.LOG_LEVEL = "error"; // im lặng log khi chạy test
 
 const { app } = await import("../src/app.js");
@@ -13,6 +14,21 @@ const originalFetch = global.fetch;
 after(() => {
   global.fetch = originalFetch;
 });
+
+function makeSseResponse(chunks: string[], options?: { close?: boolean }): Response {
+  const encoder = new TextEncoder();
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        for (const chunk of chunks) {
+          controller.enqueue(encoder.encode(chunk));
+        }
+        if (options?.close !== false) controller.close();
+      },
+    }),
+    { status: 200, headers: { "content-type": "text/event-stream" } },
+  );
+}
 
 test("GET /health trả 200", async () => {
   const res = await app.request("/health");
@@ -38,6 +54,51 @@ test("POST /v1/chat/completions: request body thiếu messages -> 400", async ()
   assert.equal(res.status, 400);
   const body = await res.json();
   assert.ok(body.error.message.includes("messages"));
+});
+
+test("POST /v1/chat/completions: stream phải là boolean", async () => {
+  const res = await app.request("/v1/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      model: "glm-5.2",
+      messages: [{ role: "user", content: "hi" }],
+      stream: "true",
+    }),
+  });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.match(body.error.message, /stream/);
+});
+
+test("POST /v1/chat/completions: max_tokens phải là số nguyên dương", async () => {
+  const res = await app.request("/v1/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      model: "glm-5.2",
+      messages: [{ role: "user", content: "hi" }],
+      max_tokens: null,
+    }),
+  });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.match(body.error.message, /max_tokens/);
+});
+
+test("POST /v1/chat/completions: reasoning_effort lạ -> 400", async () => {
+  const res = await app.request("/v1/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      model: "glm-5.2",
+      messages: [{ role: "user", content: "hi" }],
+      reasoning_effort: "turbo",
+    }),
+  });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.match(body.error.message, /reasoning_effort/);
 });
 
 test("POST /v1/chat/completions: forward đúng, convert response reasoning", async () => {
@@ -70,6 +131,54 @@ test("POST /v1/chat/completions: forward đúng, convert response reasoning", as
   const body = await res.json();
   assert.equal(body.choices[0].message.reasoning_content, "vì lý do X");
 
+  global.fetch = originalFetch;
+});
+
+test("POST /v1/chat/completions: stream flush chunk cuối không có newline", async () => {
+  global.fetch = mock.fn(async () => {
+    return makeSseResponse([
+      'data: {"choices":[{"delta":{"reasoning":"thinking"}}]}',
+    ]);
+  }) as any;
+
+  const res = await app.request("/v1/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer real-key" },
+    body: JSON.stringify({
+      model: "glm-5.2",
+      messages: [{ role: "user", content: "hi" }],
+      stream: true,
+    }),
+  });
+
+  assert.equal(res.status, 200);
+  const text = await res.text();
+  assert.match(text, /reasoning_content/);
+  assert.match(text, /data: \[DONE\]/);
+  global.fetch = originalFetch;
+});
+
+test("POST /v1/chat/completions: stream treo quá lâu -> trả stream error + DONE", async () => {
+  global.fetch = mock.fn(async () => {
+    return makeSseResponse([
+      'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n',
+    ], { close: false });
+  }) as any;
+
+  const res = await app.request("/v1/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer real-key" },
+    body: JSON.stringify({
+      model: "glm-5.2",
+      messages: [{ role: "user", content: "hi" }],
+      stream: true,
+    }),
+  });
+
+  assert.equal(res.status, 200);
+  const text = await res.text();
+  assert.match(text, /upstream_stream_error/);
+  assert.match(text, /data: \[DONE\]/);
   global.fetch = originalFetch;
 });
 

@@ -27,6 +27,9 @@ Script sẽ:
 ## Cài đặt (thủ công)
 
 Copy nội dung `config.toml.snippet` vào cuối `~/.codex/config.toml`.
+Snippet mặc định chỉ thêm provider block (không tự override model mặc định toàn
+cục). Nếu muốn đặt mặc định global, bỏ comment 2 dòng `model` /
+`model_provider` trong snippet.
 
 ## Dùng
 
@@ -36,8 +39,8 @@ codex -c model_provider='"clinepass"' -c model='"glm-5.2"'
 ```
 
 Hoặc set `model` / `model_provider` làm mặc định ngay trong
-`~/.codex/config.toml` (đã có sẵn dòng gợi ý trong `config.toml.snippet`) để
-khỏi phải gõ `-c` mỗi lần.
+`~/.codex/config.toml` (dòng gợi ý đang để comment trong
+`config.toml.snippet`) để khỏi phải gõ `-c` mỗi lần.
 
 ## Vì sao `wire_api = "chat"`
 

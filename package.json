@@ -11,7 +11,8 @@
     "setup": "bash setup.sh",
     "dev": "npm run dev --workspace=clinepass-adapter",
     "start": "npm run start --workspace=clinepass-adapter",
-    "test": "npm run test --workspace=clinepass-adapter",
-    "typecheck": "npm run typecheck --workspace=clinepass-adapter"
+    "test": "npm run test --workspace=clinepass-adapter && npm run check:model-sync",
+    "typecheck": "npm run typecheck --workspace=clinepass-adapter",
+    "check:model-sync": "node scripts/check-model-sync.mjs"
   }
 }
